@@ -71,8 +71,27 @@ npm start
 ```
 When it's working you'll see `Logged in as Time Clock#1234`. `npm run deploy` only needs to run once, and again only if the commands change.
 
-### Keeping it running
-The bot only works while `npm start` is running. To keep it on 24/7, run it on a computer that's always on, or use a small host such as Railway, Fly.io, or a $5 VPS. If you use a host, make sure the `data/` folder is kept between restarts, because `data/attendance.db` holds all the time records.
+### Keeping it running 24/7 (cloud hosting)
+The bot only works while it's running somewhere. To keep it on when your PC is off, host it in the cloud. The repo includes a `Dockerfile`, so it runs on any host that supports Docker. On startup the container registers the slash commands and then starts the bot. The database is stored at `/data/attendance.db`, so **always attach a persistent volume at `/data`**. Without one, all time records are wiped on every redeploy.
+
+#### Option A: Railway (easiest, about $5/month)
+1. Sign in at https://railway.com with GitHub → **New Project** → **Deploy from GitHub repo** → pick this repo. Railway finds `railway.json` and builds the `Dockerfile`.
+2. Open the service → **Variables** and add `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`, plus any optional ones from `.env.example` (`REPORT_CHANNEL_ID`, etc.). `TZ` already defaults to `Asia/Manila`.
+3. Right-click the service → **Attach Volume** → mount path **`/data`**.
+4. Redeploy. The **Deployments → Logs** tab should show `Logged in as ...`.
+
+Every push to `main` redeploys automatically, and the bot restarts by itself if it crashes.
+
+#### Option B: Any Linux VPS (e.g. Oracle Cloud Always Free, DigitalOcean)
+```bash
+git clone https://github.com/374kingdombuilders-alt/discord-attendance-bot && cd discord-attendance-bot
+cp .env.example .env   # then fill in the values
+docker build -t attendance-bot .
+docker run -d --name attendance-bot --restart unless-stopped --env-file .env -v attendance-data:/data attendance-bot
+```
+`--restart unless-stopped` brings the bot back after crashes and server reboots. Check it with `docker logs -f attendance-bot`.
+
+> Run only **one** copy of the bot at a time. Stop the one on your PC once the hosted one is online, otherwise both copies receive commands and time records end up split across two databases.
 
 ### Tests
 ```powershell

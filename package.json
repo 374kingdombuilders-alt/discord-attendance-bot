@@ -5,8 +5,8 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "deploy": "node --env-file=.env src/deploy-commands.js",
-    "start": "node --env-file=.env src/index.js",
+    "deploy": "node --env-file-if-exists=.env src/deploy-commands.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
     "test": "node --test test/"
   },
   "engines": {
