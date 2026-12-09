@@ -251,4 +251,14 @@ client.once(Events.ClientReady, (c) => {
   setInterval(() => maybePostWeeklyReport().catch(console.error), 5 * 60 * 1000);
 });
 
+// Hosts send SIGTERM on redeploy/restart: disconnect and close the database cleanly.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    console.log(`${sig} received, shutting down`);
+    await client.destroy().catch(() => {});
+    db.raw.close();
+    process.exit(0);
+  });
+}
+
 client.login(DISCORD_TOKEN);

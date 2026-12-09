@@ -71,8 +71,55 @@ npm start
 ```
 When it's working you'll see `Logged in as Time Clock#1234`. `npm run deploy` only needs to run once, and again only if the commands change.
 
-### Keeping it running
-The bot only works while `npm start` is running. To keep it on 24/7, run it on a computer that's always on, or use a small host such as Railway, Fly.io, or a $5 VPS. If you use a host, make sure the `data/` folder is kept between restarts, because `data/attendance.db` holds all the time records.
+### Keeping it running 24/7 (cloud hosting)
+The bot only works while it's running somewhere. To keep it on when your PC is off, host it in the cloud. The repo includes a `Dockerfile`, so it runs on any host that supports Docker. On startup the container registers the slash commands and then starts the bot. The database is stored at `/data/attendance.db`, so **always attach a persistent volume at `/data`**. Without one, all time records are wiped on every redeploy.
+
+#### Option A: Railway (easiest, about $5/month)
+1. Sign in at https://railway.com with GitHub → **New Project** → **Deploy from GitHub repo** → pick this repo. Railway finds `railway.json` and builds the `Dockerfile`.
+2. Open the service → **Variables** and add `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`, plus any optional ones from `.env.example` (`REPORT_CHANNEL_ID`, etc.). `TZ` already defaults to `Asia/Manila`.
+3. Right-click the service → **Attach Volume** → mount path **`/data`**.
+4. Redeploy. The **Deployments → Logs** tab should show `Logged in as ...`.
+
+Every push to `main` redeploys automatically, and the bot restarts by itself if it crashes.
+
+#### Option B: Free — Google Cloud e2-micro (Always Free)
+Google's free tier includes one small always-on VM. A card is required to verify the account, but this bot fits within the free limits.
+
+1. Sign up at https://cloud.google.com/free and open **Compute Engine → VM instances → Create instance**.
+2. Use these settings. Anything else may be billed:
+   - **Region:** `us-west1`, `us-central1` or `us-east1` (the only free regions)
+   - **Machine type:** `e2-micro`
+   - **Boot disk:** Debian 12, **Standard persistent disk** (not the default "Balanced"), 30 GB or less
+3. Click **Create**, then click **SSH** next to the new VM to open a terminal in your browser.
+4. Paste these commands:
+   ```bash
+   sudo apt update && sudo apt install -y docker.io git
+   git clone https://github.com/374kingdombuilders-alt/discord-attendance-bot && cd discord-attendance-bot
+   cp .env.example .env && nano .env   # fill in the values, then Ctrl+O, Enter, Ctrl+X
+   sudo docker build -t attendance-bot .
+   sudo docker run -d --name attendance-bot --restart unless-stopped --env-file .env -v attendance-data:/data attendance-bot
+   sudo docker logs -f attendance-bot   # wait for "Logged in as ...", then Ctrl+C
+   ```
+5. To update the bot later:
+   ```bash
+   cd discord-attendance-bot && git pull && sudo docker build -t attendance-bot . \
+     && sudo docker rm -f attendance-bot \
+     && sudo docker run -d --name attendance-bot --restart unless-stopped --env-file .env -v attendance-data:/data attendance-bot
+   ```
+   Time records live in the `attendance-data` volume, so they are kept when you update.
+
+Oracle Cloud Always Free also works with the same commands, but Oracle can reclaim free VMs that sit mostly idle, which a time-clock bot usually does.
+
+#### Option C: Any other Linux server with Docker
+```bash
+git clone https://github.com/374kingdombuilders-alt/discord-attendance-bot && cd discord-attendance-bot
+cp .env.example .env   # then fill in the values
+docker build -t attendance-bot .
+docker run -d --name attendance-bot --restart unless-stopped --env-file .env -v attendance-data:/data attendance-bot
+```
+`--restart unless-stopped` brings the bot back after crashes and server reboots. Check it with `docker logs -f attendance-bot`.
+
+> Run only **one** copy of the bot at a time. Stop the one on your PC once the hosted one is online, otherwise both copies receive commands and time records end up split across two databases.
 
 ### Tests
 ```powershell
